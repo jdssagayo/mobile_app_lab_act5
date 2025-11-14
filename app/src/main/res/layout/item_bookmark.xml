@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="16dp">
+
+    <ImageView
+        android:id="@+id/book_cover_image"
+        android:layout_width="80dp"
+        android:layout_height="120dp"
+        android:scaleType="centerCrop"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:id="@+id/book_title_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:textColor="@android:color/black"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@+id/book_cover_image"
+        app:layout_constraintTop_toTopOf="@+id/book_cover_image"
+        tools:text="Chapter 3 The Kite Runner" />
+
+    <TextView
+        android:id="@+id/page_snippet_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="@+id/book_title_text"
+        app:layout_constraintTop_toBottomOf="@+id/book_title_text"
+        tools:text="Page 32 - He try to save his sons but.." />
+
+    <ProgressBar
+        android:id="@+id/read_progress_bar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="8dp"
+        android:progress="50"
+        app:layout_constraintEnd_toStartOf="@+id/progress_percentage_text"
+        app:layout_constraintStart_toStartOf="@+id/page_snippet_text"
+        app:layout_constraintTop_toBottomOf="@+id/page_snippet_text" />
+
+    <TextView
+        android:id="@+id/progress_percentage_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="50%"
+        app:layout_constraintBottom_toBottomOf="@+id/read_progress_bar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/read_progress_bar" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

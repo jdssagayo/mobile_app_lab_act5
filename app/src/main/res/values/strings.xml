@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">booknest3</string>
+    <string name="word_count">%d words</string>
+</resources>
