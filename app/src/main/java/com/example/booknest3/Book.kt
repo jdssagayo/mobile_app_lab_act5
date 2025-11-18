@@ -1,22 +1,21 @@
 package com.example.booknest3
 
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.ServerTimestamp
-import java.util.Date
+import com.google.firebase.firestore.IgnoreExtraProperties
 
+// This is the single, definitive data class for a Book.
+// It includes all fields needed by any screen in the app.
+@IgnoreExtraProperties
 data class Book(
-    @DocumentId val id: String = "",
+    val id: String = "",
     val title: String = "",
     val author: String = "",
-    val authorId: String = "",
-    val description: String = "",
-    val content: String = "",
+    val description: String? = null, // **FIXED: Added the missing description field**
     val coverImageUrl: String? = null,
-    @ServerTimestamp val publishedAt: Date? = null,
+    val coverBase64: String? = null, // To support both types of image storage
 
-    // Fields for bookmark details, only populated for bookmark screen
+    // Fields for bookmarks/progress, can be null if not applicable
     var chapter: String? = null,
-    var page: Int = 0,
-    var progress: Int = 0,
-    var snippet: String? = null
+    var snippet: String? = null,
+    var page: Int? = null,
+    var progress: Int? = null
 )

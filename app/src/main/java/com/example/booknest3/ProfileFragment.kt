@@ -6,18 +6,20 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.google.android.material.tabs.TabLayout
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import de.hdodenhof.circleimageview.CircleImageView
 import java.lang.IllegalArgumentException
 
 class ProfileFragment : Fragment() {
@@ -32,7 +34,6 @@ class ProfileFragment : Fragment() {
     private lateinit var statPublishedText: TextView
     private lateinit var statStreakText: TextView
 
-
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -43,36 +44,23 @@ class ProfileFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val backArrow = view.findViewById<ImageView>(R.id.back_arrow)
-        val editProfileButton = view.findViewById<Button>(R.id.edit_profile_button)
+        val toolbar = view.findViewById<Toolbar>(R.id.toolbar)
         val booksRecyclerView = view.findViewById<RecyclerView>(R.id.books_recycler_view)
         val profileNameTextView = view.findViewById<TextView>(R.id.profile_name)
         val profileHandleTextView = view.findViewById<TextView>(R.id.profile_handle)
         val profileBioTextView = view.findViewById<TextView>(R.id.profile_bio)
-        val profileImageView = view.findViewById<ImageView>(R.id.profile_image)
+        val profileImageView = view.findViewById<CircleImageView>(R.id.profile_image)
         tabLayout = view.findViewById(R.id.tab_layout)
 
-        // Init Stat TextViews
         statBooksReadText = view.findViewById(R.id.stat_books_read_text)
         statPublishedText = view.findViewById(R.id.stat_published_text)
         statStreakText = view.findViewById(R.id.stat_streak_text)
 
-        // Back Arrow Logic
-        backArrow.setOnClickListener {
-            parentFragmentManager.popBackStack()
-        }
+        setupToolbar(toolbar)
 
-        // Edit Profile Button Logic
-        editProfileButton.setOnClickListener {
-            parentFragmentManager.beginTransaction()
-                .replace(R.id.fragment_container, EditProfileFragment())
-                .addToBackStack(null)
-                .commit()
-        }
-
-        // Setup RecyclerView
+        // ** THE DEFINITIVE FIX, PART 1: Correct Adapter Initialization **
         booksRecyclerView.layoutManager = LinearLayoutManager(requireContext())
-        bookAdapter = BookAdapter(emptyList(), R.layout.item_book_profile) { book ->
+        bookAdapter = BookAdapter { book ->
             val bundle = Bundle()
             bundle.putString("BOOK_ID", book.id)
             val detailsFragment = BookDetailsFragment()
@@ -89,9 +77,30 @@ class ProfileFragment : Fragment() {
         setupTabs()
     }
 
+    private fun setupToolbar(toolbar: Toolbar) {
+        toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
+        toolbar.setOnMenuItemClickListener { menuItem ->
+            when (menuItem.itemId) {
+                R.id.action_edit_profile -> {
+                    parentFragmentManager.beginTransaction()
+                        .replace(R.id.fragment_container, EditProfileFragment())
+                        .addToBackStack(null)
+                        .commit()
+                    true
+                }
+                R.id.action_sign_out -> {
+                    auth.signOut()
+                    (activity as? MainActivity)?.replaceFragment(LoginFragment(), false)
+                    Toast.makeText(context, "Signed out", Toast.LENGTH_SHORT).show()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
     private fun setupTabs() {
-        // Load the default tab's content
-        loadReadingBooks()
+        loadReadingBooks() // Load initial tab data
 
         tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
@@ -101,66 +110,56 @@ class ProfileFragment : Fragment() {
                     2 -> loadPublishedBooks()
                 }
             }
-
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
             override fun onTabReselected(tab: TabLayout.Tab?) {}
         })
     }
 
-     private fun loadUserStats() {
+    private fun loadUserStats() {
         val userId = auth.currentUser?.uid ?: return
 
-        // Get "Books Read" count
         db.collection("users").document(userId).collection("reading_progress")
             .whereEqualTo("progress", 100)
             .get()
             .addOnSuccessListener { documents ->
                 statBooksReadText.text = "Books read\n${documents.size()}"
             }
-            .addOnFailureListener { e ->
-                Log.e("ProfileFragment", "Error loading books read count", e)
-                Toast.makeText(context, "Couldn't load 'Books Read' stat: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
 
-        // Get "Published" count
         db.collection("books")
             .whereEqualTo("authorId", userId)
             .get()
             .addOnSuccessListener { documents ->
                 statPublishedText.text = "Published\n${documents.size()}"
             }
-            .addOnFailureListener { e ->
-                Log.e("ProfileFragment", "Error loading published count", e)
-                Toast.makeText(context, "Couldn't load 'Published' stat: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
 
-        // Streak is static for now
-        statStreakText.text = "Streak\n7 days"
+        statStreakText.text = "Streak\n7 days" // Placeholder
     }
 
     private fun loadReadingBooks() {
         val userId = auth.currentUser?.uid ?: return
         db.collection("users").document(userId).collection("reading_progress")
-            .whereLessThan("progress", 100) // Assumes a 'progress' field
+            .whereLessThan("progress", 100)
             .get()
             .addOnSuccessListener { documents ->
+                if (documents.isEmpty) {
+                    bookAdapter.submitList(emptyList())
+                    return@addOnSuccessListener
+                }
                 fetchBooksFromIds(documents.map { it.id })
-            }
-            .addOnFailureListener { e ->
-                 Log.e("ProfileFragment", "Error loading reading books", e)
             }
     }
 
     private fun loadDoneBooks() {
         val userId = auth.currentUser?.uid ?: return
         db.collection("users").document(userId).collection("reading_progress")
-            .whereEqualTo("progress", 100) // Assumes a 'progress' field
+            .whereEqualTo("progress", 100)
             .get()
             .addOnSuccessListener { documents ->
+                 if (documents.isEmpty) {
+                    bookAdapter.submitList(emptyList())
+                    return@addOnSuccessListener
+                }
                 fetchBooksFromIds(documents.map { it.id })
-            }
-             .addOnFailureListener { e ->
-                 Log.e("ProfileFragment", "Error loading done books", e)
             }
     }
 
@@ -171,33 +170,29 @@ class ProfileFragment : Fragment() {
             .orderBy("publishedAt", Query.Direction.DESCENDING)
             .get()
             .addOnSuccessListener { documents ->
-                val userBooks = documents.map { doc ->
-                    doc.toObject(Book::class.java).copy(id = doc.id)
+                val userBooks = documents.mapNotNull { doc ->
+                    doc.toObject(Book::class.java)?.copy(id = doc.id)
                 }
-                bookAdapter.updateBooks(userBooks)
-            }
-            .addOnFailureListener { e ->
-                 Log.e("ProfileFragment", "Error loading published books", e)
+                // ** THE DEFINITIVE FIX, PART 2: Use submitList **
+                bookAdapter.submitList(userBooks)
             }
     }
 
     private fun fetchBooksFromIds(bookIds: List<String>) {
         if (bookIds.isEmpty()) {
-            bookAdapter.updateBooks(emptyList()) // Clear the list if no IDs
+            bookAdapter.submitList(emptyList())
             return
         }
-        db.collection("books").whereIn("__name__", bookIds).get()
+        db.collection("books").whereIn(FieldPath.documentId(), bookIds).get()
             .addOnSuccessListener { bookDocs ->
-                val books = bookDocs.map { doc -> doc.toObject(Book::class.java).copy(id = doc.id) }
-                val sortedBooks = bookIds.mapNotNull { id -> books.find { it.id == id } } // Preserve order
-                bookAdapter.updateBooks(sortedBooks)
-            }
-            .addOnFailureListener { e ->
-                 Log.e("ProfileFragment", "Error fetching books by ID", e)
+                val books = bookDocs.mapNotNull { doc -> doc.toObject(Book::class.java)?.copy(id = doc.id) }
+                val sortedBooks = bookIds.mapNotNull { id -> books.find { it.id == id } }
+                // ** THE DEFINITIVE FIX, PART 3: Use submitList **
+                bookAdapter.submitList(sortedBooks)
             }
     }
 
-    private fun loadUserProfile(profileNameTextView: TextView, profileHandleTextView: TextView, profileBioTextView: TextView, profileImageView: ImageView) {
+    private fun loadUserProfile(profileNameTextView: TextView, profileHandleTextView: TextView, profileBioTextView: TextView, profileImageView: CircleImageView) {
         val userId = auth.currentUser?.uid ?: return
 
         auth.currentUser?.displayName?.let {
@@ -228,7 +223,6 @@ class ProfileFragment : Fragment() {
             }
             .addOnFailureListener { e ->
                 Log.e("ProfileFragment", "Error loading profile", e)
-                Toast.makeText(context, "Failed to load profile: ${e.message}", Toast.LENGTH_SHORT).show()
             }
     }
 }

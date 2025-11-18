@@ -41,7 +41,8 @@ data class Replacement(
  * Singleton object to provide a Retrofit client for the LanguageTool API.
  */
 object LanguageToolApi {
-    private const val BASE_URL = "https://api.languagetoolplus.com/"
+    // ** THE FIX: Use the free, public API endpoint **
+    private const val BASE_URL = "https://api.languagetool.org/"
 
     private val retrofit = Retrofit.Builder()
         .baseUrl(BASE_URL)

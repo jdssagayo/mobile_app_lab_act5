@@ -1,11 +1,9 @@
 package com.example.booknest3
 
-import com.google.firebase.Timestamp
-
+// This data class now correctly includes the coverImageUrl
 data class Draft(
     val id: String = "",
-    val title: String = "",
-    val description: String = "",
-    val lastModified: Timestamp? = null,
-    val coverImageUrl: String? = null // This was the missing field
+    val title: String = "Untitled",val description: String = "",
+    val coverImageUrl: String? = null, // <-- THIS IS THE FIX
+    val lastModified: com.google.firebase.Timestamp? = null
 )

@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -39,29 +38,20 @@ class DraftAdapter(
             titleTextView.text = draft.title
             descriptionTextView.text = draft.description
 
-            // ** THIS IS THE CRITICAL FIX for the cover images **
+            // This will now work because Draft has coverImageUrl
             if (!draft.coverImageUrl.isNullOrEmpty()) {
                 Glide.with(itemView.context)
                     .load(draft.coverImageUrl)
-                    .placeholder(android.R.drawable.ic_menu_gallery) // A default placeholder
+                    .placeholder(android.R.drawable.ic_menu_gallery)
+                    .error(android.R.drawable.ic_dialog_alert)
                     .into(coverImageView)
             } else {
-                // If there is no image URL, show a default placeholder
                 coverImageView.setImageResource(android.R.drawable.ic_menu_gallery)
             }
 
             itemView.setOnClickListener { onEditClick(draft) }
             editButton.setOnClickListener { onEditClick(draft) }
             deleteButton.setOnClickListener { onDeleteClick(draft) }
-
-            // When the cover image is clicked, show the SaveDraftDialogFragment
-            coverImageView.setOnClickListener { 
-                val activity = itemView.context as? AppCompatActivity
-                activity?.let {
-                    SaveDraftDialogFragment.newInstance(draft.id)
-                        .show(it.supportFragmentManager, SaveDraftDialogFragment.TAG)
-                }
-            }
         }
     }
 }

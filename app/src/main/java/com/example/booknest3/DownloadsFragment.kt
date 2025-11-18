@@ -16,8 +16,7 @@ class DownloadsFragment : Fragment() {
 
     private lateinit var downloadsRecyclerView: RecyclerView
     private lateinit var noDownloadsText: TextView
-    private lateinit var bookAdapter: BookAdapter
-    private val downloadedBooks = mutableListOf<Book>()
+    private lateinit var bookAdapter: BookAdapter // Using the correct, modern adapter
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -37,8 +36,7 @@ class DownloadsFragment : Fragment() {
     }
 
     private fun setupRecyclerView() {
-        // Assuming item_book_download.xml exists for the grid item layout
-        bookAdapter = BookAdapter(downloadedBooks, R.layout.item_book_download) { book ->
+        bookAdapter = BookAdapter { book ->
             val fragment = BookDetailsFragment().apply {
                 arguments = Bundle().apply {
                     putString("BOOK_ID", book.id)
@@ -54,17 +52,19 @@ class DownloadsFragment : Fragment() {
     }
 
     private fun loadDownloadedBooks() {
-        downloadedBooks.clear()
+        val downloadedBooks = mutableListOf<Book>()
         val downloadDir = File(requireContext().filesDir, "downloads")
 
         if (!downloadDir.exists() || downloadDir.listFiles()?.isEmpty() == true) {
             showEmptyState()
+            bookAdapter.submitList(emptyList()) // Use submitList for ListAdapter
             return
         }
 
         val bookFiles = downloadDir.listFiles { _, name -> name.endsWith(".json") }
-        if (bookFiles == null || bookFiles.isEmpty()) {
+        if (bookFiles.isNullOrEmpty()) {
             showEmptyState()
+            bookAdapter.submitList(emptyList())
             return
         }
 
@@ -76,7 +76,6 @@ class DownloadsFragment : Fragment() {
                     id = file.nameWithoutExtension,
                     title = jsonObject.optString("title", "No Title"),
                     author = jsonObject.optString("author", "No Author"),
-                    description = jsonObject.optString("description", ""),
                     coverImageUrl = jsonObject.optString("coverImageUrl", null)
                 )
                 downloadedBooks.add(book)
@@ -89,8 +88,9 @@ class DownloadsFragment : Fragment() {
             showEmptyState()
         } else {
             showDownloadsList()
-            bookAdapter.notifyDataSetChanged()
         }
+        
+        bookAdapter.submitList(downloadedBooks)
     }
 
     private fun showEmptyState(message: String = "No downloads yet.") {

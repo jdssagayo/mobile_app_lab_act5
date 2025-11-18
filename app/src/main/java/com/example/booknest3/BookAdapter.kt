@@ -6,70 +6,72 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 
+// This adapter now uses the central 'Book' data class defined in Book.kt
 class BookAdapter(
-    private var bookList: List<Book>,
-    private val layoutId: Int,
-    private val onItemClick: (Book) -> Unit
-) : RecyclerView.Adapter<BookAdapter.BookViewHolder>() {
-
-    fun updateBooks(newBooks: List<Book>) {
-        bookList = newBooks
-        notifyDataSetChanged()
-    }
-
-    inner class BookViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        val bookCover: ImageView = itemView.findViewById(R.id.book_cover_image)
-        val bookTitle: TextView? = itemView.findViewById(R.id.book_title)
-        val bookAuthor: TextView? = itemView.findViewById(R.id.book_author)
-
-        init {
-            itemView.setOnClickListener {
-                val position = adapterPosition
-                if (position != RecyclerView.NO_POSITION) {
-                    onItemClick(bookList[position])
-                }
-            }
-        }
-    }
+    private val onBookClick: (Book) -> Unit
+) : ListAdapter<Book, BookAdapter.BookViewHolder>(BookDiffCallback()) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BookViewHolder {
-        val view = LayoutInflater.from(parent.context).inflate(layoutId, parent, false)
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_book, parent, false)
         return BookViewHolder(view)
     }
 
     override fun onBindViewHolder(holder: BookViewHolder, position: Int) {
-        val currentBook = bookList[position]
-
-        val imageUrl = currentBook.coverImageUrl
-        if (!imageUrl.isNullOrEmpty()) {
-            try {
-                if (imageUrl.startsWith("http")) {
-                    // Handle old Firebase Storage URLs
-                    Glide.with(holder.itemView.context)
-                        .load(imageUrl)
-                        .into(holder.bookCover)
-                } else {
-                    // Handle new Base64 strings
-                    val imageBytes = Base64.decode(imageUrl, Base64.DEFAULT)
-                    Glide.with(holder.itemView.context)
-                        .load(imageBytes)
-                        .into(holder.bookCover)
-                }
-            } catch (e: IllegalArgumentException) {
-                // If decoding fails, set a placeholder
-                holder.bookCover.setImageResource(R.drawable.icon)
-            }
-        } else {
-            // If no image URL is provided, set a placeholder
-            holder.bookCover.setImageResource(R.drawable.icon)
-        }
-
-        holder.bookTitle?.text = currentBook.title
-        holder.bookAuthor?.text = currentBook.author
+        val book = getItem(position)
+        holder.bind(book, onBookClick)
     }
 
-    override fun getItemCount() = bookList.size
+    class BookViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val coverImageView: ImageView = itemView.findViewById(R.id.book_cover_image)
+        private val titleTextView: TextView = itemView.findViewById(R.id.book_title_text)
+        private val authorTextView: TextView = itemView.findViewById(R.id.book_author_text)
+
+        fun bind(book: Book, onBookClick: (Book) -> Unit) {
+            titleTextView.text = book.title
+            authorTextView.text = book.author
+
+            // ** THE DEFINITIVE FIX: Handles both URL and Base64 **
+            val imageUrl = book.coverImageUrl
+            val imageBase64 = book.coverBase64
+
+            if (!imageUrl.isNullOrEmpty()) {
+                Glide.with(itemView.context)
+                    .load(imageUrl)
+                    .placeholder(R.drawable.ic_book_placeholder)
+                    .error(R.drawable.ic_book_placeholder)
+                    .into(coverImageView)
+            } else if (!imageBase64.isNullOrEmpty()) {
+                try {
+                    val imageBytes = Base64.decode(imageBase64, Base64.DEFAULT)
+                    Glide.with(itemView.context)
+                        .load(imageBytes)
+                        .placeholder(R.drawable.ic_book_placeholder)
+                        .error(R.drawable.ic_book_placeholder)
+                        .into(coverImageView)
+                } catch (e: IllegalArgumentException) {
+                    coverImageView.setImageResource(R.drawable.ic_book_placeholder)
+                }
+            } else {
+                coverImageView.setImageResource(R.drawable.ic_book_placeholder)
+            }
+
+            itemView.setOnClickListener { onBookClick(book) }
+        }
+    }
+}
+
+class BookDiffCallback : DiffUtil.ItemCallback<Book>() {
+    override fun areItemsTheSame(oldItem: Book, newItem: Book): Boolean {
+        return oldItem.id == newItem.id
+    }
+
+    override fun areContentsTheSame(oldItem: Book, newItem: Book): Boolean {
+        return oldItem == newItem
+    }
 }

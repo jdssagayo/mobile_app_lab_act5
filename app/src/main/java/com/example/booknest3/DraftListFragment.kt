@@ -70,7 +70,6 @@ class DraftListFragment : Fragment() {
                 return@addSnapshotListener
             }
             
-            // Correctly map documents to Draft objects, including the ID
             val drafts = snapshot.documents.mapNotNull { doc ->
                 doc.toObject<Draft>()?.copy(id = doc.id)
             }
@@ -92,7 +91,7 @@ class DraftListFragment : Fragment() {
         db.collection("users").document(userId).collection("drafts")
             .add(newDraftData)
             .addOnSuccessListener { draftRef ->
-                navigateToEditor(draftRef.id) // Navigate only after successful creation
+                navigateToEditor(draftRef.id)
             }
             .addOnFailureListener { 
                 Toast.makeText(context, "Failed to create new draft", Toast.LENGTH_SHORT).show()

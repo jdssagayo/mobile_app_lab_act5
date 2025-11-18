@@ -8,13 +8,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
-import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.setFragmentResultListener
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.chip.Chip
 import com.google.firebase.auth.FirebaseAuth
@@ -63,15 +61,10 @@ class EditDraftFragment : Fragment() {
         setupEditor()
         loadDraftContent()
 
-        setFragmentResultListener("draftDetailsSaved") { _, _ ->
-            saveContent(true)
-        }
-
         if (savedInstanceState == null) {
             val contentsFragment = ContentsFragment.newInstance(currentDraftId!!)
-            // ** THIS IS THE CRITICAL FIX **
             childFragmentManager.beginTransaction()
-                .replace(R.id.contents_container, contentsFragment) // Use the correct ID from your layout
+                .replace(R.id.contents_container, contentsFragment)
                 .commit()
         }
     }
@@ -110,7 +103,6 @@ class EditDraftFragment : Fragment() {
             }
         }
 
-        // --- All button functionalities are now implemented. ---
         undoButton.setOnClickListener { mEditor.undo() }
         redoButton.setOnClickListener { mEditor.redo() }
         boldButton.setOnClickListener { mEditor.setBold() }
@@ -121,22 +113,20 @@ class EditDraftFragment : Fragment() {
     }
 
     private fun handleSaveAction() {
+        // ** THE DEFINITIVE FIX: Save content FIRST, then check for metadata. **
+        saveContent(true) // Immediately save the current text
+        
         val userId = auth.currentUser?.uid ?: return
         val draftId = currentDraftId ?: return
 
+        // After saving content, check if we need to show the details dialog.
         db.collection("users").document(userId).collection("drafts").document(draftId).get()
             .addOnSuccessListener { document ->
                 val isFirstTimeSaving = document.getString("title") == "Untitled Draft"
                 if (isFirstTimeSaving) {
                     SaveDraftDialogFragment.newInstance(draftId)
                         .show(childFragmentManager, SaveDraftDialogFragment.TAG)
-                } else {
-                    saveContent(true)
                 }
-            }
-            .addOnFailureListener { 
-                saveContent(true)
-                Toast.makeText(context, "Couldn\'t verify draft status. Saved content.", Toast.LENGTH_SHORT).show()
             }
     }
 
@@ -164,10 +154,14 @@ class EditDraftFragment : Fragment() {
         wordCountChip.text = "$wordCount words"
     }
 
-    fun saveContent(showToast: Boolean = false) {
+    private fun saveContent(showToast: Boolean = false) {
         val userId = auth.currentUser?.uid ?: return
         val draftId = currentDraftId ?: return
-        val rawHtml = mEditor.html ?: ""
+        val rawHtml = mEditor.html
+        if (rawHtml == null) {
+            if (showToast) Toast.makeText(context, "Content not ready, please wait.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val encodedHtml = URLEncoder.encode(rawHtml, StandardCharsets.UTF_8.toString())
 
         val pageRef = db.collection("users").document(userId).collection("drafts").document(draftId)

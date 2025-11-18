@@ -20,7 +20,7 @@ class WriteReviewActivity : AppCompatActivity() {
     private lateinit var reviewInputText: EditText
     private lateinit var charCounter: TextView
     private lateinit var ratingBar: RatingBar
-    private lateinit var submitButton: TextView // Changed to TextView
+    private lateinit var submitButton: TextView
     private lateinit var userAvatar: ImageView
     private lateinit var userName: TextView
     private lateinit var toolbarTitle: TextView
@@ -42,8 +42,8 @@ class WriteReviewActivity : AppCompatActivity() {
         closeButton = findViewById(R.id.close_button)
         reviewInputText = findViewById(R.id.review_input_text)
         charCounter = findViewById(R.id.char_counter)
-        ratingBar = findViewById(R.id.rating_bar_input) // Corrected ID
-        submitButton = findViewById(R.id.post_button) // Corrected ID
+        ratingBar = findViewById(R.id.rating_bar_input)
+        submitButton = findViewById(R.id.post_button)
         userAvatar = findViewById(R.id.user_avatar)
         userName = findViewById(R.id.user_name)
         toolbarTitle = findViewById(R.id.toolbar_title)
@@ -51,24 +51,17 @@ class WriteReviewActivity : AppCompatActivity() {
         loadUserData()
         setupUIForEditMode(existingComment, existingRating)
 
-        closeButton.setOnClickListener {
-            finish() // Close the activity
-        }
+        closeButton.setOnClickListener { finish() }
 
         reviewInputText.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val currentLength = s?.length ?: 0
-                charCounter.text = "$currentLength/500"
+                charCounter.text = "${s?.length ?: 0}/500"
             }
-
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        submitButton.setOnClickListener {
-            submitReview()
-        }
+        submitButton.setOnClickListener { submitReview() }
     }
 
     private fun setupUIForEditMode(comment: String?, rating: Float) {
@@ -82,14 +75,10 @@ class WriteReviewActivity : AppCompatActivity() {
     private fun loadUserData(){
         val user = auth.currentUser
         if (user != null) {
-            userName.text = user.displayName
-            db.collection("users").document(user.uid).get()
-                .addOnSuccessListener { doc ->
-                    val photoUrl = doc.getString("photoUrl")
-                    if (!photoUrl.isNullOrEmpty()) {
-                        Glide.with(this).load(photoUrl).into(userAvatar)
-                    }
-                }
+            userName.text = user.displayName ?: ""
+            user.photoUrl?.let { 
+                Glide.with(this).load(it).into(userAvatar)
+            }
         }
     }
 
@@ -100,10 +89,10 @@ class WriteReviewActivity : AppCompatActivity() {
             return
         }
 
-        val rating = ratingBar.rating
+        val ratingValue = ratingBar.rating
         val comment = reviewInputText.text.toString().trim()
 
-        if (rating == 0f) {
+        if (ratingValue == 0f) {
             Toast.makeText(this, "Please provide a rating.", Toast.LENGTH_SHORT).show()
             return
         }
@@ -115,11 +104,12 @@ class WriteReviewActivity : AppCompatActivity() {
                 val username = userDoc.getString("username") ?: user.displayName ?: "Anonymous"
                 val userProfileUrl = userDoc.getString("photoUrl")
 
+                // ** THE DEFINITIVE FIX: Convert Float to Double **
                 val review = Review(
                     userId = user.uid,
                     username = username,
                     userProfileUrl = userProfileUrl,
-                    rating = rating,
+                    rating = ratingValue.toDouble(), 
                     comment = comment
                 )
 

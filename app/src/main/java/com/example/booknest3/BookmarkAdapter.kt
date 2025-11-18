@@ -20,7 +20,6 @@ class BookmarkAdapter(
     }
 
     inner class BookmarkViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        // Correct views from your item_bookmark.xml
         private val bookCover: ImageView = itemView.findViewById(R.id.book_cover_image)
         private val bookTitleText: TextView = itemView.findViewById(R.id.book_title_text)
         private val pageSnippetText: TextView = itemView.findViewById(R.id.page_snippet_text)
@@ -37,18 +36,20 @@ class BookmarkAdapter(
         }
 
         fun bind(book: Book) {
-            // Combine chapter and title into the single TextView from your layout
             bookTitleText.text = "${book.chapter ?: "Chapter"} ${book.title}"
-            pageSnippetText.text = "Page ${book.page} - ${book.snippet ?: "..."}"
-            progressText.text = "${book.progress}%"
-            progressBar.progress = book.progress
+            pageSnippetText.text = "Page ${book.page ?: 1} - ${book.snippet ?: "..."}"
+            progressText.text = "${book.progress ?: 0}%"
+            
+            progressBar.progress = book.progress ?: 0
 
             if (book.coverImageUrl != null) {
                 Glide.with(itemView.context)
                     .load(book.coverImageUrl)
+                    .placeholder(R.drawable.ic_book_logo)
+                    .error(R.drawable.ic_book_logo)
                     .into(bookCover)
             } else {
-                bookCover.setImageResource(R.drawable.ic_book_logo) // Use a reliable placeholder
+                bookCover.setImageResource(R.drawable.ic_book_logo)
             }
         }
     }

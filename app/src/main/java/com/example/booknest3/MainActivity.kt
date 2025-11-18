@@ -20,16 +20,12 @@ class MainActivity : AppCompatActivity() {
         auth = FirebaseAuth.getInstance()
         bottomNav = findViewById(R.id.bottom_nav)
 
+        // This listener handles visibility changes for all subsequent navigation (e.g., back press).
         supportFragmentManager.addOnBackStackChangedListener { 
             updateBottomNavVisibility()
         }
 
-        // This is the definitive fix for the publishing crash.
-        // It listens for a signal from the dialog and handles navigation here.
-        supportFragmentManager.setFragmentResultListener("bookPublished", this) { _, _ ->
-            navigateToHome()
-        }
-
+        // Set the initial fragment without adding it to the back stack.
         if (savedInstanceState == null) {
             if (auth.currentUser == null) {
                 replaceFragment(LoginFragment(), false)
@@ -40,7 +36,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         bottomNav.setOnItemSelectedListener { item ->
-            val currentFragment = supportFragmentManager.findFragmentById(R.id.fragment_container)
             val selectedFragment: Fragment = when (item.itemId) {
                 R.id.nav_home -> HomeFragment()
                 R.id.nav_bookmark -> BookmarksFragment()
@@ -49,13 +44,15 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_profile -> ProfileFragment()
                 else -> HomeFragment()
             }
-            
-            if (currentFragment?.javaClass != selectedFragment.javaClass) {
-                 replaceFragment(selectedFragment, false)
-            }
+            replaceFragment(selectedFragment, false) // Do not add main tabs to backstack
             true
         }
-        
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // ** THE DEFINITIVE FIX, PART 1: Check visibility when the activity resumes. **
+        // This guarantees the check runs after the initial fragment is in place.
         updateBottomNavVisibility()
     }
 
@@ -70,13 +67,16 @@ class MainActivity : AppCompatActivity() {
         transaction.commit()
     }
 
+    // ** THE DEFINITIVE FIX, PART 2: The single source of truth for visibility. **
     private fun updateBottomNavVisibility() {
         val currentFragment = supportFragmentManager.findFragmentById(R.id.fragment_container)
-        if (currentFragment is LoginFragment || currentFragment is SignupFragment || currentFragment is EditDraftFragment) {
-            bottomNav.visibility = View.GONE
-        } else {
-            bottomNav.visibility = View.VISIBLE
-        }
+        
+        // List of fragments where the bottom nav should be hidden.
+        val shouldHide = currentFragment is LoginFragment || 
+                         currentFragment is SignupFragment || 
+                         currentFragment is EditDraftFragment
+
+        bottomNav.visibility = if (shouldHide) View.GONE else View.VISIBLE
     }
 
     fun navigateToHome() {
